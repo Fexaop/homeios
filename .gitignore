@@ -1,0 +1,21 @@
+# Build products
+engine/build/
+*.a
+*.xcframework
+ios/Lanyard.xcodeproj/
+ios/Info.plist
+ios/DerivedData/
+build/
+DerivedData/
+*.ipa
+*.dSYM.zip
+*.xcarchive
+
+# Go
+/lanyardd
+/engine/lanyardd
+*.test
+*.out
+
+# macOS
+.DS_Store
