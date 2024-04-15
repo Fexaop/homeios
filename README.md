@@ -57,3 +57,26 @@ VPN entitlement, no jailbreak, no root, no account, no analytics, no cloud.
 
 The engine architecture follows [Tether](https://github.com/viktor-svirsky/tether)
 (MIT) by Viktor Svirskyi; see `NOTICE`.
+
+## Repository layout
+
+```
+engine/                 Go engine (module "lanyard")
+  server.go             WireGuard + gVisor stack, TCP/UDP forwarders, stats
+  proxy.go              HTTP CONNECT, plain HTTP, SOCKS5, SOCKS5 UDP ASSOCIATE
+  bind.go               hotspot-only UDP bind for wireguard-go
+  tun.go                wireguard-go tun.Device bridged to the gVisor stack
+  config.go             JSON config parsing and defaults
+  lanyard_test.go       unit and integration tests
+  memlimit_ios.go       soft memory limit for iOS builds
+  capi/exports.go       C API called from Swift (LanyardStart, LanyardStop, ...)
+  cmd/lanyardd/         Linux command-line driver
+ios/                    SwiftUI iPhone app (XcodeGen project)
+  project.yml           project spec; preGenCommand builds the engine
+  Lanyard/              app Swift sources + assets
+  Shared/               ActivityAttributes shared by the app and widget
+  LanyardWidgets/       Live Activity / Dynamic Island widget extension
+scripts/
+  build-engine.sh       builds engine/build/LanyardWG.xcframework (macOS + Xcode)
+  e2e-linux.sh          full tunnel/proxy end-to-end test in Linux namespaces
+```
