@@ -445,3 +445,54 @@ struct SpeedStat: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+// MARK: - Sparkline
+
+struct Sparkline: Shape {
+    let values: [Double]
+    let peak: Double
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let points = Self.points(values: values, peak: peak, in: rect)
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        for point in points.dropFirst() {
+            path.addLine(to: point)
+        }
+        return path
+    }
+
+    static func points(values: [Double], peak: Double, in rect: CGRect) -> [CGPoint] {
+        guard values.count > 1 else { return [] }
+        let top = max(peak, 0.0001)
+        let last = values.count - 1
+        var points: [CGPoint] = []
+        points.reserveCapacity(values.count)
+        for (index, value) in values.enumerated() {
+            let x = rect.minX + rect.width * CGFloat(index) / CGFloat(last)
+            let fraction = CGFloat(max(0, min(1, value / top)))
+            let y = rect.maxY - rect.height * fraction
+            points.append(CGPoint(x: x, y: y))
+        }
+        return points
+    }
+}
+
+struct SparklineFill: Shape {
+    let values: [Double]
+    let peak: Double
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let points = Sparkline.points(values: values, peak: peak, in: rect)
+        guard let first = points.first, let last = points.last else { return path }
+        path.move(to: CGPoint(x: first.x, y: rect.maxY))
+        for point in points {
+            path.addLine(to: point)
+        }
+        path.addLine(to: CGPoint(x: last.x, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
