@@ -160,8 +160,26 @@ struct ShareView: View {
     }
 
     private var trafficPanel: some View {
-        Panel("Traffic") {
+        let peak = max((model.downHistory + model.upHistory).max() ?? 0, 1)
+        return Panel("Traffic") {
             VStack(alignment: .leading, spacing: 8) {
+                ZStack {
+                    SparklineFill(values: model.downHistory, peak: peak)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.lAccent.opacity(0.35), Color.lAccent.opacity(0.02)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    Sparkline(values: model.upHistory, peak: peak)
+                        .stroke(Color.lGreen, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                    Sparkline(values: model.downHistory, peak: peak)
+                        .stroke(Color.lAccent, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                }
+                .frame(height: 62)
+                .padding(.horizontal, 4)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.black.opacity(0.18)))
                 HStack(alignment: .top, spacing: 8) {
                     SpeedStat(
                         title: "Download",
