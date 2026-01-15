@@ -225,6 +225,25 @@ struct ShareView: View {
         let peak = max((model.downHistory + model.upHistory).max() ?? 0, 1)
         return Panel("Live Traffic", systemImage: "waveform.path.ecg") {
             VStack(alignment: .leading, spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.primary.opacity(0.045))
+                    SparklineFill(values: model.downHistory, peak: peak)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.lAccent.opacity(0.38), Color.lAccent.opacity(0.02)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    Sparkline(values: model.upHistory, peak: peak)
+                        .stroke(Color.lGreen, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                    Sparkline(values: model.downHistory, peak: peak)
+                        .stroke(Color.lAccent, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                }
+                .frame(height: 112)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 6)
                 HStack(alignment: .top, spacing: 16) {
                     SpeedStat(
                         title: "Download",
