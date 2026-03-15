@@ -183,3 +183,38 @@ Network plan:
 | PersistentKeepalive | `25` |
 | WireGuard listen | hotspot bridge address (usually `172.20.10.1`), UDP 51820 |
 | Proxy listen | same hotspot address, TCP 8118 (HTTP + SOCKS5) |
+
+## Limits and caveats
+
+* **IPv4 only.** Client configs route `0.0.0.0/0`; IPv6 is neither routed nor
+  advertised, and the SOCKS5 UDP relay is IPv4-only.
+* **No ICMP** (ping through the tunnel gets no reply). TCP and UDP work.
+* **Plain HTTP proxy carries TCP only**; use SOCKS5 (or SOCKS5 UDP ASSOCIATE)
+  for UDP. HTTPS through an HTTP proxy uses `CONNECT`.
+* **The proxy has no authentication.** It only accepts clients from the
+  hotspot subnet (`172.20.10.0/28`, overridable in the engine config with
+  `allowAnyClient`, but the app never sets that), and only listens on the
+  hotspot bridge address.
+* **Ports 51820 and 8118 must be free** on the hotspot address. If starting
+  fails, change them in Settings while sharing is off. Existing device configs
+  keep the old port/hotspot address; remove and re-add the device (or edit its
+  config) after changing them.
+* **The hotspot must stay on.** Lanyard checks every few seconds and stops
+  with a message if Personal Hotspot turns off or its address changes.
+* **Live Activity limits.** iOS caps how long a Live Activity stays active and
+  may thin out updates in Low Power Mode or when Live Activities are disabled
+  for Lanyard. The Live Activity is a status display only; it does not keep the
+  app alive by itself (the background audio keep-alive does).
+* **Device keys live in `UserDefaults`** on the iPhone (the server key and each
+  device's private key, so QR codes can be shown again). Anyone with access to
+  an unlocked, backed-up device could read them. Uninstalling the app erases
+  all keys and devices; existing device configs then need to be re-added.
+* **Carrier terms and detection.** Lanyard makes traffic originate from the
+  iPhone's own sockets, which defeats hotspot-client signatures, but carriers
+  can still inspect traffic, throttle, or enforce tethering terms. There is no
+  guarantee of anonymity or of "unlimited" tethering.
+* The engine follows the iPhone's routing/DNS for its outbound sockets.
+  Changing DNS in Settings only changes what tunnel clients are told to use
+  (`DNS = ...` in their config).
+* iOS-specific battery/background behavior: the silent audio trick is accepted
+  for apps you install yourself, not for App Store review.
