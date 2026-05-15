@@ -244,3 +244,15 @@ non-hotspot proxy clients, WireGuard handshake stats and byte counters.
 
 The SwiftUI app and `scripts/build-engine.sh` require macOS with Xcode and could
 not be compiled in the Linux environment where the engine was developed.
+
+## Privacy
+
+* No accounts, no telemetry, no analytics, no cloud, no third-party SDKs.
+* Settings, devices and keys are stored locally in `UserDefaults`.
+* The only network connections are the ones Lanyard makes on behalf of
+  connected devices (or proxy clients).
+
+## License
+
+MIT, see `LICENSE`. Third-party credits are in `NOTICE`:
+Tether (MIT), wireguard-go (MIT), gVisor (Apache-2.0).
