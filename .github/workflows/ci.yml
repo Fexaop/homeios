@@ -39,3 +39,21 @@ jobs:
       - name: Test
         working-directory: engine
         run: go test -race -count=1 ./...
+
+  e2e:
+    name: End-to-end tunnel test (Linux namespaces)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: engine/go.mod
+          cache-dependency-path: engine/go.sum
+      - name: Download Go modules
+        working-directory: engine
+        run: go mod download
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y wireguard-tools iproute2 python3
+      - name: Run end-to-end test
+        run: sudo env "PATH=$PATH" HOME="$HOME" ./scripts/e2e-linux.sh
