@@ -4,6 +4,7 @@ engine/build/
 *.xcframework
 ios/Lanyard.xcodeproj/
 ios/Info.plist
+ios/WidgetsInfo.plist
 ios/DerivedData/
 build/
 DerivedData/
@@ -19,3 +20,8 @@ DerivedData/
 
 # macOS
 .DS_Store
+
+# Xcode user state
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
