@@ -1,0 +1,25 @@
+Lanyard
+Copyright (c) 2026 Lanyard contributors
+Licensed under the MIT License (see LICENSE).
+
+Third-party software and prior work
+-----------------------------------
+
+Tether (https://github.com/viktor-svirsky/tether)
+  Copyright (c) Viktor Svirskyi, MIT License.
+  Lanyard's engine architecture (wireguard-go feeding a gVisor userspace
+  network stack that re-dials connections with the phone's own sockets),
+  hotspot-only binding approach, background-audio keep-alive technique and
+  the shape of scripts/build-engine.sh are adapted from Tether. The code in
+  this repository is a trimmed, self-contained rewrite.
+
+wireguard-go (https://git.zx2c4.com/wireguard-go)
+  Copyright (c) Jason A. Donenfeld, MIT License.
+  Linked into the engine (golang.zx2c4.com/wireguard).
+
+gVisor netstack (https://gvisor.dev)
+  Copyright (c) The gVisor Authors, Apache License 2.0.
+  Linked into the engine (gvisor.dev/gvisor).
+
+Full license texts for dependencies are available in their respective
+repositories and in the Go module cache.
