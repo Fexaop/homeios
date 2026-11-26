@@ -80,3 +80,43 @@ scripts/
   build-engine.sh       builds engine/build/LanyardWG.xcframework (macOS + Xcode)
   e2e-linux.sh          full tunnel/proxy end-to-end test in Linux namespaces
 ```
+
+## Building on macOS
+
+Requirements:
+
+* macOS with Xcode 15 or newer (iOS 17 SDK) and command line tools. Build with
+  Xcode 26 for the native iOS 26 Liquid Glass APIs; older Xcode versions still
+  compile with the translucent-material fallback.
+* Go 1.27.3 or newer (`brew install go`; Go's automatic toolchain switch
+  downloads the version pinned in `engine/go.mod` if yours is older)
+* [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
+
+Steps:
+
+```sh
+# 1. Put your Apple ID team ID (Xcode > Settings > Accounts) in ios/project.yml:
+#      DEVELOPMENT_TEAM: "ABCDE12345"
+#    or pick a team in Xcode after generating.
+
+# 2. Generate the project. This first runs scripts/build-engine.sh, which builds
+#    engine/capi for the iPhone and simulator into engine/build/LanyardWG.xcframework.
+cd ios
+xcodegen generate
+
+# 3. Open ios/Lanyard.xcodeproj, select your iPhone (iOS 17+), and Run.
+open Lanyard.xcodeproj
+```
+
+Notes:
+
+* No paid developer account or VPN entitlement is needed. A free Apple ID
+  personal team works; apps signed with it expire after 7 days. Tools such as
+  SideStore or AltStore can refresh/re-sign builds.
+* The Live Activity widget extension (`LanyardWidgets`) uses its own App ID
+  (`dev.lanyard.app.widgets`), so a free Apple ID spends one extra App ID on it;
+  signing tools need to sign both the app and its embedded extension.
+* `scripts/build-engine.sh` needs `go`, `xcrun`, `lipo` and `xcodebuild` and
+  must run on macOS. It skips rebuilding when the Go sources and toolchain are
+  unchanged.
+* The app icon is `ios/Lanyard/Assets.xcassets/AppIcon.appiconset/icon-1024.png`.
