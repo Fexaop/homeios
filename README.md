@@ -120,3 +120,66 @@ Notes:
   must run on macOS. It skips rebuilding when the Go sources and toolchain are
   unchanged.
 * The app icon is `ios/Lanyard/Assets.xcassets/AppIcon.appiconset/icon-1024.png`.
+
+## Using Lanyard
+
+1. Turn on **Personal Hotspot** (Settings → Personal Hotspot → Allow Others to
+   Join) and have the device join your iPhone's hotspot Wi-Fi.
+2. Open Lanyard. When iOS asks for **Local Network** access, allow it. (Without
+   it, devices can reach Lanyard but its replies are blocked.) If you denied it,
+   the Share tab shows a warning; enable it in Settings → Lanyard → Local
+   Network.
+3. Tap the big power button. It turns green and the Share screen shows the
+   active hotspot, connected devices, live speeds and a traffic graph. A Live
+   Activity appears on the Lock Screen and in the Dynamic Island with live
+   download/upload speeds.
+4. Go to **Devices → Add Device**, name the device, and scan the QR code with
+   the official WireGuard app (App Store / Play Store → `+` → Create from QR
+   code). Then turn the tunnel on.
+5. Prefer no WireGuard? Point a device's HTTP or SOCKS5 proxy at
+   `172.20.10.1:8118` (changeable in Settings). SOCKS5 carries UDP too.
+
+While sharing, iOS shows an audio indicator in the status bar / Control Center;
+that is the silent keep-alive clip. The tunnel is meant to stay in the
+background, and the Live Activity keeps showing the latest speeds there. If iOS
+suspends the app anyway (low power mode, phone call audio interruption that
+does not resume), reopen Lanyard. Live Activities can be disabled per app in
+iOS Settings → Lanyard → Live Activities; if disabled, sharing still works but
+the Live Activity is not shown.
+
+### Installing on iPhone without a Mac
+
+Every `v*` tag builds a Release on GitHub with an unsigned
+`Lanyard-<tag>-unsigned.ipa` attached. You sign and install it with your own
+Apple ID:
+
+1. On your iPhone install **LocalDevVPN** from the App Store, and on a Linux or
+   Windows computer do the one-time **SideStore** setup with **iloader**
+   (<https://docs.sidestore.io>): connect the iPhone, sign in with your Apple ID,
+   and install SideStore.
+2. On the iPhone trust your Apple ID under Settings → General → VPN & Device
+   Management, enable Settings → Privacy & Security → Developer Mode, and
+   connect LocalDevVPN. Sign in to SideStore with the same Apple ID.
+3. Download the unsigned IPA from the GitHub Release page on the iPhone. In
+   SideStore open **My Apps** → **+** and choose the IPA; SideStore signs it and
+   installs Lanyard.
+4. Free Apple IDs expire after 7 days; keep LocalDevVPN connected and tap
+   **Refresh All** in SideStore before it expires (SideStore counts as one of
+   the three free sideloaded apps). The Live Activity widget extension is part
+   of the same IPA and uses an additional free App ID (out of 10 per week).
+
+On Windows or macOS you can instead drag the unsigned IPA into **Sideloadly**
+with the iPhone connected by USB, enter your Apple ID, and press Start.
+
+Network plan:
+
+| Item | Value |
+| --- | --- |
+| Server tunnel address | `10.66.66.1/24` |
+| Device addresses | `10.66.66.2` … `10.66.66.254`, `/32` each |
+| Client `AllowedIPs` | `0.0.0.0/0` |
+| Client `DNS` | `1.1.1.1` (configurable) |
+| MTU | `1420` |
+| PersistentKeepalive | `25` |
+| WireGuard listen | hotspot bridge address (usually `172.20.10.1`), UDP 51820 |
+| Proxy listen | same hotspot address, TCP 8118 (HTTP + SOCKS5) |
