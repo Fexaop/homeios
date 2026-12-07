@@ -218,3 +218,29 @@ Network plan:
   (`DNS = ...` in their config).
 * iOS-specific battery/background behavior: the silent audio trick is accepted
   for apps you install yourself, not for App Store review.
+
+## Testing
+
+Engine tests (Linux or macOS, Go 1.27+):
+
+```sh
+cd engine
+gofmt -l .
+go vet ./...
+go test -race -count=1 ./...
+```
+
+End-to-end test in isolated Linux network namespaces (needs `unshare`, `wg`,
+`python3`; no root required):
+
+```sh
+./scripts/e2e-linux.sh
+```
+
+It starts `lanyardd` on one side, connects a real kernel WireGuard client as a
+hotspot client, and verifies: tunnel TCP and UDP, SOCKS5 CONNECT to IP and to a
+domain (remote DNS), HTTP proxy, HTTP CONNECT, SOCKS5 UDP ASSOCIATE, refusal of
+non-hotspot proxy clients, WireGuard handshake stats and byte counters.
+
+The SwiftUI app and `scripts/build-engine.sh` require macOS with Xcode and could
+not be compiled in the Linux environment where the engine was developed.
