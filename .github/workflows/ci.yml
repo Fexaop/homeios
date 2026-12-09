@@ -57,3 +57,21 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y wireguard-tools iproute2 python3
       - name: Run end-to-end test
         run: sudo env "PATH=$PATH" HOME="$HOME" ./scripts/e2e-linux.sh
+
+  xcframework:
+    name: Engine xcframework (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: engine/go.mod
+          cache-dependency-path: engine/go.sum
+      - name: Build LanyardWG.xcframework
+        run: ./scripts/build-engine.sh
+      - name: Check xcframework
+        run: |
+          test -d engine/build/LanyardWG.xcframework
+          test -f engine/build/LanyardWG.xcframework/Info.plist
+          plutil -p engine/build/LanyardWG.xcframework/Info.plist
