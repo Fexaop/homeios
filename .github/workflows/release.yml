@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (must start with v, e.g. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build unsigned IPA release (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: engine/go.mod
+          cache-dependency-path: engine/go.sum
+      - name: Resolve release tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          case "$tag" in
+            v*) ;;
+            *) echo "release tag must start with v: $tag" >&2; exit 1 ;;
+          esac
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build unsigned app
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project Lanyard.xcodeproj \
+            -scheme Lanyard \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ../build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          app=build/DerivedData/Build/Products/Release-iphoneos/Lanyard.app
+          test -d "$app"
+          test -f "$app/Info.plist"
+          test -f "$app/Lanyard"
+          lipo -info "$app/Lanyard"
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          cp -R "$app" build/ipa/Payload/
+          (cd build/ipa && zip -qry "../Lanyard-${TAG}-unsigned.ipa" Payload)
+          (cd build && shasum -a 256 "Lanyard-${TAG}-unsigned.ipa" > "Lanyard-${TAG}-unsigned.ipa.sha256")
+          ls -lh "build/Lanyard-${TAG}-unsigned.ipa"
+          unzip -l "build/Lanyard-${TAG}-unsigned.ipa" | head -20
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ipa="build/Lanyard-${TAG}-unsigned.ipa"
+          sha="${ipa}.sha256"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ipa" "$sha" -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$ipa" "$sha" -R "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Lanyard $TAG" \
+              --notes "Unsigned IPA of Lanyard ${TAG} for iOS 17+.
+
+          Sign and install with your own Apple ID using SideStore, AltStore, or Sideloadly. A free Apple ID works; the app expires after 7 days and must be refreshed."
+          fi

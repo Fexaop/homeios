@@ -75,3 +75,32 @@ jobs:
           test -d engine/build/LanyardWG.xcframework
           test -f engine/build/LanyardWG.xcframework/Info.plist
           plutil -p engine/build/LanyardWG.xcframework/Info.plist
+
+  app:
+    name: iOS app build (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: engine/go.mod
+          cache-dependency-path: engine/go.sum
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build for simulator
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project Lanyard.xcodeproj \
+            -scheme Lanyard \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ../build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
