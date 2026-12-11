@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (must start with v, e.g. v0.1.0)"
+        description: "Release tag (must start with v, e.g. v0.2.0)"
         required: true
-        default: "v0.1.0"
+        default: "v0.2.0"
 
 permissions:
   contents: write
@@ -63,6 +63,12 @@ jobs:
           test -f "$app/Info.plist"
           test -f "$app/Lanyard"
           lipo -info "$app/Lanyard"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$app/Info.plist")" = "true"
+          widget="$app/PlugIns/LanyardWidgets.appex"
+          test -d "$widget"
+          test -f "$widget/Info.plist"
+          test -f "$widget/LanyardWidgets"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist")" = "com.apple.widgetkit-extension"
           rm -rf build/ipa
           mkdir -p build/ipa/Payload
           cp -R "$app" build/ipa/Payload/
@@ -83,7 +89,7 @@ jobs:
             gh release create "$TAG" "$ipa" "$sha" -R "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "Lanyard $TAG" \
-              --notes "Unsigned IPA of Lanyard ${TAG} for iOS 17+.
+              --notes "Unsigned IPA of Lanyard ${TAG} for iOS 17+, with the Liquid Glass UI and a Live Activity showing live download/upload speeds on the Lock Screen and in the Dynamic Island.
 
-          Sign and install with your own Apple ID using SideStore, AltStore, or Sideloadly. A free Apple ID works; the app expires after 7 days and must be refreshed."
+          Sign and install with your own Apple ID using SideStore, AltStore, or Sideloadly. A free Apple ID works; the app (and its widget extension, which uses an extra App ID) expires after 7 days and must be refreshed."
           fi

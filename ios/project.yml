@@ -20,10 +20,17 @@ targets:
     platform: iOS
     sources:
       - path: Lanyard
+      # live-activity-sources-begin
+      - path: Shared
+      # live-activity-sources-end
     dependencies:
       # A static library, linked into the app (not embedded).
       - framework: ../engine/build/LanyardWG.xcframework
         embed: false
+      # live-activity-dependency-begin
+      - target: LanyardWidgets
+        embed: true
+      # live-activity-dependency-end
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.lanyard.app
@@ -51,3 +58,44 @@ targets:
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIApplicationSupportsIndirectInputEvents: true
+  # live-activity-widget-begin
+  LanyardWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: LanyardWidgets
+      - path: Shared
+    dependencies:
+      - sdk: ActivityKit.framework
+      - sdk: SwiftUI.framework
+      - sdk: WidgetKit.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lanyard.app.widgets
+        PRODUCT_NAME: LanyardWidgets
+        TARGETED_DEVICE_FAMILY: "1" # iPhone only
+        GENERATE_INFOPLIST_FILE: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: WidgetsInfo.plist
+      properties:
+        CFBundleDisplayName: Lanyard
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundlePackageType: XPC!
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  # live-activity-widget-end
+schemes:
+  Lanyard:
+    build:
+      targets:
+        Lanyard: all
+    run:
+      config: Debug
+    archive:
+      config: Release
