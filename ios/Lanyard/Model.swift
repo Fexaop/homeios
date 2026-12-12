@@ -353,6 +353,29 @@ final class AppModel: ObservableObject {
         return device
     }
 
+    /// Renames a device. Returns the updated device, or nil if the name was
+    /// empty, the device is gone, or the engine rejected the new peer list.
+    @discardableResult
+    func renameDevice(_ device: Device, to rawName: String) -> Device? {
+        let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let name = String(trimmed.prefix(40))
+        guard let index = devices.firstIndex(where: { $0.id == device.id }) else { return nil }
+        if devices[index].name == name { return devices[index] }
+        let previous = devices
+        devices[index].name = name
+        if running {
+            if let failure = Engine.setPeers(enginePeers()) {
+                devices = previous
+                errorMessage = "Couldn't rename the device: \(failure)"
+                return nil
+            }
+        }
+        saveDevices()
+        errorMessage = nil
+        return devices[index]
+    }
+
     func removeDevice(_ device: Device) {
         let previous = devices
         devices.removeAll { $0.id == device.id }
