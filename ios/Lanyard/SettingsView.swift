@@ -83,9 +83,11 @@ struct SettingsView: View {
                         text: "A looping silent audio clip keeps iOS from suspending Lanyard while you use other apps. It mixes with your music; iOS shows an audio indicator while it plays."
                     )
                     InfoLine(
-                        icon: "bell.badge",
-                        title: "Live Activity",
-                        text: "While sharing, a Live Activity shows current download and upload speeds on the Lock Screen and in the Dynamic Island."
+                        icon: model.liveActivitiesEnabled ? "bell.badge" : "bell.slash",
+                        title: model.liveActivitiesEnabled ? "Live Activity" : "Live Activity Off",
+                        text: model.liveActivitiesEnabled
+                            ? "While sharing, a Live Activity shows current download and upload speeds on the Lock Screen and in the Dynamic Island."
+                            : "Live Activities are turned off for Lanyard in iOS Settings. Sharing still works, but the Lock Screen and Dynamic Island speed display is hidden."
                     )
                     InfoLine(
                         icon: "checkmark.shield",
