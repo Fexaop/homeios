@@ -62,7 +62,7 @@ struct ShareView: View {
 
     private var heroCard: some View {
         VStack(spacing: 18) {
-            Button(action: model.toggle) {
+            Button(action: toggleSharing) {
                 ZStack {
                     if model.running {
                         Circle()
@@ -129,6 +129,17 @@ struct ShareView: View {
             withAnimation(.easeInOut(duration: 0.25)) {
                 orbPulse = false
             }
+        }
+    }
+
+    private func toggleSharing() {
+        let impact = UIImpactFeedbackGenerator(style: .medium)
+        impact.prepare()
+        model.toggle()
+        if model.errorMessage == nil {
+            impact.impactOccurred()
+        } else {
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
         }
     }
 

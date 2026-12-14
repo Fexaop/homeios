@@ -322,6 +322,7 @@ struct CopyRow: View {
 
     private func copy() {
         UIPasteboard.general.string = value
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         withAnimation(.snappy(duration: 0.2)) {
             copied = true
         }
