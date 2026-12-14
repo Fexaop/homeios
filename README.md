@@ -43,9 +43,11 @@ VPN entitlement, no jailbreak, no root, no account, no analytics, no cloud.
   `AVAudioSession` (`.playback` + `.mixWithOthers`) so iOS keeps it running in
   the background. Music keeps playing.
 * **Live Activity**: while sharing, Lanyard keeps a Live Activity up to date
-  with current download/upload speeds, session totals and connected devices on
-  the Lock Screen and in the Dynamic Island. It updates every couple of seconds
-  while the engine is running, including in the background.
+  with current download/upload speeds, session totals, connected devices and
+  elapsed time on the Lock Screen and in the Dynamic Island. The compact island
+  shows both download and upload speeds. It updates every couple of seconds
+  while the engine is running, including in the background, and restarts itself
+  when the app returns to the foreground if iOS ended it.
 * **Local Network access**: iOS 17+ blocks replies to local-network peers until
   the user grants Local Network access. Lanyard triggers the prompt with a
   Bonjour browse for `_lanyard._tcp` and warns if access was denied.
@@ -135,8 +137,11 @@ Notes:
    download/upload speeds.
 4. Go to **Devices → Add Device**, name the device, and scan the QR code with
    the official WireGuard app (App Store / Play Store → `+` → Create from QR
-   code). Then turn the tunnel on.
-5. Prefer no WireGuard? Point a device's HTTP or SOCKS5 proxy at
+   code). Then turn the tunnel on. Tap a device to open its setup card, where
+   **Rename** changes its label without changing its keys or config.
+5. Long-press a device row to copy its WireGuard config or Lanyard's proxy
+   address.
+6. Prefer no WireGuard? Point a device's HTTP or SOCKS5 proxy at
    `172.20.10.1:8118` (changeable in Settings). SOCKS5 carries UDP too.
 
 While sharing, iOS shows an audio indicator in the status bar / Control Center;
@@ -145,7 +150,8 @@ background, and the Live Activity keeps showing the latest speeds there. If iOS
 suspends the app anyway (low power mode, phone call audio interruption that
 does not resume), reopen Lanyard. Live Activities can be disabled per app in
 iOS Settings → Lanyard → Live Activities; if disabled, sharing still works but
-the Live Activity is not shown.
+the Live Activity is not shown, and the Share tab shows a warning when you
+start sharing.
 
 ### Installing on iPhone without a Mac
 
