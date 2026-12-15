@@ -1,9 +1,9 @@
 import ActivityKit
 import Foundation
 
-/// Shared between the app and the Live Activity widget extension. The app
-/// updates `ContentState` every couple of seconds while sharing so the Lock
-/// Screen and Dynamic Island show live download/upload speeds.
+/// Shared between the app and the Live Activity widget extension. The widget
+/// only shows whether Lanyard is on; the extra counters stay in the state so
+/// the app and widget can share one payload across versions.
 struct LanyardActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var downSpeed: Double
