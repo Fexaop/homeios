@@ -48,3 +48,12 @@ targets:
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIApplicationSupportsIndirectInputEvents: true
+schemes:
+  Lanyard:
+    build:
+      targets:
+        Lanyard: all
+    run:
+      config: Debug
+    archive:
+      config: Release
