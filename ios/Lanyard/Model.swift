@@ -1,3 +1,4 @@
+import ActivityKit
 import Combine
 import Foundation
 
@@ -68,6 +69,8 @@ final class AppModel: ObservableObject {
     private var lastStats: EngineStats?
     private var lastTick: Date?
     private var tickCount = 0
+    private var liveActivity: Activity<LanyardActivityAttributes>?
+    private var liveActivityTask: Task<Void, Never>?
 
     static let historyLength = 40
     private static let devicesKey = "lanyard.devices"
@@ -83,6 +86,14 @@ final class AppModel: ObservableObject {
         localNetwork.onChange = { [weak self] denied in
             self?.localNetworkDenied = denied
         }
+        let staleActivities = Activity<LanyardActivityAttributes>.activities
+        if !staleActivities.isEmpty {
+            Task {
+                for activity in staleActivities {
+                    await activity.end(nil, dismissalPolicy: .immediate)
+                }
+            }
+        }
     }
 
     // MARK: Lifecycle from the view
@@ -90,6 +101,9 @@ final class AppModel: ObservableObject {
     func sceneBecameActive() {
         hotspot = NetworkInfo.hotspotAddress()
         localNetwork.start()
+        if running {
+            updateLiveActivity(force: true)
+        }
     }
 
     func sceneWentBackground() {
@@ -143,6 +157,7 @@ final class AppModel: ObservableObject {
         startTimer()
         tick()
         localNetwork.start()
+        startLiveActivity()
     }
 
     func stop(reason: String? = nil) {
@@ -151,10 +166,12 @@ final class AppModel: ObservableObject {
         if running {
             Engine.stop()
         }
+        let finalState = liveActivityState(running: false)
         running = false
         activeHost = nil
         keepAlive.stop()
         resetTraffic()
+        endLiveActivity(with: finalState)
         errorMessage = reason
     }
 
@@ -217,6 +234,66 @@ final class AppModel: ObservableObject {
                 stop(reason: "The hotspot address changed, so sharing stopped. Tap to start again.")
                 return
             }
+        }
+        updateLiveActivity()
+    }
+
+    // MARK: Live Activity
+
+    private func liveActivityState(running activeOverride: Bool? = nil) -> LanyardActivityAttributes.ContentState {
+        let active = activeOverride ?? running
+        return LanyardActivityAttributes.ContentState(
+            downSpeed: active ? downSpeed : 0,
+            upSpeed: active ? upSpeed : 0,
+            downTotal: stats?.down ?? 0,
+            upTotal: stats?.up ?? 0,
+            connectedDevices: active ? connectedCount : 0,
+            totalDevices: devices.count,
+            isRunning: active,
+            updatedAt: Date()
+        )
+    }
+
+    private func startLiveActivity() {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let attributes = LanyardActivityAttributes(
+            startedAt: Date(),
+            hotspot: activeHost ?? endpointHost,
+            wgEndpoint: wireGuardEndpoint,
+            proxyEndpoint: proxyEndpoint
+        )
+        let content = ActivityContent(
+            state: liveActivityState(),
+            staleDate: Date().addingTimeInterval(60)
+        )
+        do {
+            liveActivity = try Activity.request(attributes: attributes, content: content, pushType: nil)
+        } catch {
+            liveActivity = nil
+        }
+    }
+
+    private func updateLiveActivity(force: Bool = false) {
+        guard running, let activity = liveActivity else { return }
+        guard force || tickCount % 2 == 0 else { return }
+        let content = ActivityContent(
+            state: liveActivityState(),
+            staleDate: Date().addingTimeInterval(60)
+        )
+        liveActivityTask?.cancel()
+        liveActivityTask = Task {
+            await activity.update(content)
+        }
+    }
+
+    private func endLiveActivity(with state: LanyardActivityAttributes.ContentState) {
+        liveActivityTask?.cancel()
+        liveActivityTask = nil
+        guard let activity = liveActivity else { return }
+        liveActivity = nil
+        let content = ActivityContent(state: state, staleDate: nil)
+        Task {
+            await activity.end(content, dismissalPolicy: .immediate)
         }
     }
 
