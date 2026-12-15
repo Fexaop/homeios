@@ -1,134 +1,308 @@
 import SwiftUI
 import UIKit
 
-/// The main screen: a Liquid Glass power orb, live traffic and endpoints.
+/// The home screen: paper and ink, a light status title, the floating speed card,
+/// devices as plain rows, and the ink capsule to add another device.
 struct ShareView: View {
     @EnvironmentObject private var model: AppModel
-    let openDevices: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 52
+    @ScaledMetric(relativeTo: .title3) private var settingsSize: CGFloat = 44
 
-    @State private var orbPulse = false
+    @State private var showSettings = false
+    @State private var selectedDevice: Device?
 
     var body: some View {
-        ZStack {
-            AppBackground()
-            ScrollView {
-                VStack(spacing: 16) {
-                    if let message = model.errorMessage {
-                        Banner(text: message)
+        List {
+            // LANYARD and the Settings button, outside any card.
+            Section {
+                HStack {
+                    Text("Lanyard")
+                        .monoCaps()
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Lanyard")
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(Theme.ink)
+                            .frame(width: settingsSize, height: settingsSize)
+                            .contentShape(.rect)
                     }
-                    if model.localNetworkDenied {
-                        localNetworkBanner
-                    }
-                    if model.running && !model.liveActivitiesEnabled {
-                        liveActivityBanner
-                    }
-                    heroCard
-                    if model.running {
-                        runningContent
-                    } else {
-                        idleContent
-                    }
-                    footnote
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Settings")
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 32)
+                statusCard
             }
-            .scrollIndicators(.hidden)
+            .paperRow()
+            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+
+            if hasNotes {
+                Section {
+                    notes
+                }
+                .paperRow()
+            }
+
+            if !model.devices.isEmpty {
+                Section {
+                    ForEach(model.devices) { device in
+                        deviceRow(device)
+                    }
+                } header: {
+                    Text("Devices")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .textCase(nil)
+                }
+                .paperRow()
+            }
+
+            Section {
+                VStack(spacing: 10) {
+                    Button {
+                        model.showAdd = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "plus")
+                                .fontWeight(.bold)
+                                .accessibilityHidden(true)
+                            Text(model.devices.isEmpty ? "Add a device" : "Add another device")
+                        }
+                    }
+                    .buttonStyle(InkCapsuleButtonStyle())
+                    if model.devices.isEmpty {
+                        Text("A phone, a laptop or a tablet. It takes a minute.")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 20)
+                    }
+                }
+            }
+            .paperRow()
+            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+
+            if model.running {
+                Section {
+                    Text("To stop, tap Stop sharing above, or turn off Personal Hotspot.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .paperRow()
+            }
+
+            Section {
+                Text(footnoteText)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .paperRow()
         }
-        .navigationTitle("Share")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    model.showAdd = true
-                } label: {
-                    Label("Add Device", systemImage: "plus")
-                }
-                .accessibilityLabel("Add Device")
+        .listStyle(.grouped)
+        .listSectionSpacing(.compact)
+        .paperList()
+        .tint(Theme.ink)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.running)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.errorMessage)
+        .navigationTitle("Lanyard")
+        .toolbar(.hidden, for: .navigationBar)
+        // Paper over the status bar, so nothing shows behind the clock.
+        .overlay(alignment: .top) {
+            GeometryReader { geometry in
+                Theme.paper
+                    .frame(height: geometry.safeAreaInsets.top)
+                    .ignoresSafeArea(edges: .top)
             }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsView().environmentObject(model)
         }
         .sheet(isPresented: $model.showAdd) {
             AddDeviceView().environmentObject(model)
         }
-        .onAppear {
-            refreshPulse()
-        }
-        .onChange(of: model.running) { _, _ in
-            refreshPulse()
+        .navigationDestination(item: $selectedDevice) { device in
+            DeviceDetailView(device: device).environmentObject(model)
         }
     }
 
-    // MARK: Hero
+    // MARK: Status card
 
-    private var heroCard: some View {
-        VStack(spacing: 18) {
-            Button(action: toggleSharing) {
-                ZStack {
-                    if model.running {
-                        Circle()
-                            .fill(Color.lGreen.opacity(0.30))
-                            .frame(width: 154, height: 154)
-                            .blur(radius: 16)
-                            .scaleEffect(orbPulse ? 1.07 : 0.93)
-                    }
-                    Circle()
-                        .fill(orbFill)
-                        .frame(width: 132, height: 132)
-                    Circle()
-                        .strokeBorder(orbStroke, lineWidth: 1.5)
-                        .frame(width: 132, height: 132)
-                    Image(systemName: "power")
-                        .font(.system(size: 48, weight: .semibold))
-                        .foregroundStyle(model.running ? Color.white : Color.lDim)
-                }
-                .frame(width: 158, height: 158)
-                .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .disabled(model.busy)
-            .accessibilityLabel(model.running ? "Stop sharing" : "Start sharing")
-            .overlay {
-                if model.busy {
-                    ProgressView()
-                        .tint(.white)
-                }
-            }
-
-            VStack(spacing: 6) {
-                Text(model.running ? "Sharing is On" : "Sharing is Off")
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color.lInk)
-                Text(statusLine)
-                    .font(.system(size: 14))
-                    .foregroundStyle(Color.lDim)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if model.running {
-                GlassGroup(spacing: 8) {
-                    HStack(spacing: 8) {
-                        statusChip(icon: "wifi", text: model.activeHost ?? model.endpointHost)
-                        statusChip(icon: "laptopcomputer.and.iphone", text: "\(model.connectedCount)/\(model.devices.count) connected")
-                    }
-                }
-            }
-        }
-        .padding(.vertical, 22)
-        .padding(.horizontal, 18)
-        .frame(maxWidth: .infinity)
-        .lanyardGlass(cornerRadius: 32)
+    private var statusTitle: String {
+        model.running ? "Sharing" : "Not sharing"
     }
 
-    private func refreshPulse() {
+    private var statusHeadline: String {
         if model.running {
-            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) {
-                orbPulse = true
+            let host = model.activeHost ?? model.endpointHost
+            let total = model.devices.count
+            let connected = model.connectedCount
+            if connected == 1 && total <= 1 { return "1 device connected" }
+            if total == 0 { return "Hotspot \(host), no devices yet" }
+            if connected == 0 { return "Hotspot \(host), no devices connected" }
+            return "\(connected) of \(total) devices connected"
+        }
+        if let host = model.hotspot {
+            return "Hotspot on at \(host). Start sharing when you're ready."
+        }
+        return "Turn on Personal Hotspot, then start sharing."
+    }
+
+    private var statusCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(statusTitle)
+                    .font(.system(size: min(titleSize, 80), weight: .light))
+                    .tracking(-1)
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
+                    .accessibilityAddTraits(.isHeader)
+                if model.running {
+                    Circle()
+                        .fill(Theme.live)
+                        .frame(width: 10, height: 10)
+                        .accessibilityHidden(true)
+                }
+            }
+            Text(statusHeadline)
+                .font(.callout)
+                .foregroundStyle(Theme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 10)
+            statusBody
+                .padding(.top, 28)
+        }
+        .padding(.top, 36)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var statusBody: some View {
+        if model.running {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(spacing: 14) {
+                    SpeedRow(down: model.downSpeed, up: model.upSpeed)
+                    SpeedHistoryGraph(down: model.downHistory, up: model.upHistory)
+                }
+                .liveCard()
+
+                Button(action: toggleSharing) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "stop.fill")
+                            .font(.footnote)
+                            .accessibilityHidden(true)
+                        Text("Stop sharing")
+                    }
+                }
+                .buttonStyle(InkOutlineButtonStyle())
+                .disabled(model.busy)
+                .opacity(model.busy ? 0.55 : 1)
             }
         } else {
-            withAnimation(.easeInOut(duration: 0.25)) {
-                orbPulse = false
+            Button(action: toggleSharing) {
+                HStack(spacing: 8) {
+                    Image(systemName: "power")
+                        .accessibilityHidden(true)
+                    Text("Start sharing")
+                }
             }
+            .buttonStyle(InkCapsuleButtonStyle())
+            .disabled(model.busy)
+            .opacity(model.busy ? 0.55 : 1)
+        }
+    }
+
+    // MARK: Notices
+
+    private var hasNotes: Bool {
+        model.errorMessage != nil || model.localNetworkDenied || (model.running && !model.liveActivitiesEnabled)
+    }
+
+    @ViewBuilder private var notes: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let message = model.errorMessage {
+                WarningBox(message)
+            }
+            if model.localNetworkDenied {
+                WarningBox(
+                    "Allow Local Network access in Settings › Lanyard › Local Network. Without it, devices can reach Lanyard but its replies are blocked.",
+                    title: "Local Network is off for Lanyard",
+                    actionTitle: "Open Settings",
+                    action: openSystemSettings
+                )
+            }
+            if model.running && !model.liveActivitiesEnabled {
+                WarningBox(
+                    "Live Activities are off for Lanyard, so the on/off indicator won't appear on the Lock Screen or in the Dynamic Island.",
+                    title: "Live Activities are off",
+                    actionTitle: "Open Settings",
+                    action: openSystemSettings
+                )
+            }
+        }
+    }
+
+    // MARK: Devices
+
+    private func deviceRow(_ device: Device) -> some View {
+        let stats = model.peerStats(for: device)
+        let connected = model.isConnected(device)
+        let state: String
+        if connected {
+            state = "Connected"
+        } else if !model.running {
+            state = "Not connected"
+        } else if (stats?.handshake ?? 0) > 0 {
+            state = "Offline"
+        } else {
+            state = "Waiting for device"
+        }
+        let total = (stats?.tx ?? 0) + (stats?.rx ?? 0)
+        let used = total > 0 ? "\(Fmt.bytes(total)) this session" : "Not used this session"
+        return Button {
+            selectedDevice = device
+        } label: {
+            HomeDeviceRow(name: device.name, connected: connected, state: state, used: used)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button {
+                copyToPasteboard(model.wireGuardConfig(for: device))
+            } label: {
+                Label("Copy WireGuard Config", systemImage: "doc.on.doc")
+            }
+            Button {
+                copyToPasteboard(model.proxyEndpoint)
+            } label: {
+                Label("Copy Proxy Address", systemImage: "network")
+            }
+        }
+    }
+
+    private var footnoteText: String {
+        if model.running {
+            return "Traffic leaves from this iPhone as its own connections. Live speeds are on this screen; the Lock Screen only shows that Lanyard is on."
+        }
+        return "Share the iPhone's own connection as its own traffic — no VPN profile, no account, no cloud."
+    }
+
+    private func copyToPasteboard(_ text: String) {
+        UIPasteboard.general.string = text
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    private func openSystemSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
         }
     }
 
@@ -142,213 +316,61 @@ struct ShareView: View {
             UINotificationFeedbackGenerator().notificationOccurred(.error)
         }
     }
+}
 
-    private var orbFill: LinearGradient {
-        LinearGradient(
-            colors: model.running
-                ? [Color(hex: 0x34C759), Color(hex: 0x0A84FF)]
-                : [Color.primary.opacity(0.15), Color.primary.opacity(0.05)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
+/// A device row on the home screen: a dash and the name, what it used on the right,
+/// and its state in words under it, after the live dot when it's connected.
+struct HomeDeviceRow: View {
+    let name: String
+    let connected: Bool
+    let state: String
+    let used: String
 
-    private var orbStroke: Color {
-        model.running ? Color.white.opacity(0.35) : Color.primary.opacity(0.14)
-    }
-
-    private var statusLine: String {
-        if model.running {
-            let host = model.activeHost ?? model.endpointHost
-            let total = model.devices.count
-            let connected = model.connectedCount
-            let devicesText = total == 1 ? "1 device" : "\(total) devices"
-            return "Hotspot \(host) · \(devicesText), \(connected) connected"
-        }
-        if let host = model.hotspot {
-            return "Personal Hotspot is on at \(host). Tap to start sharing."
-        }
-        return "Turn on Personal Hotspot, then tap to start."
-    }
-
-    private func statusChip(icon: String, text: String) -> some View {
-        Label(text, systemImage: icon)
-            .font(.system(size: 12, weight: .semibold, design: .rounded))
-            .foregroundStyle(Color.lDim)
-            .lineLimit(1)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 7)
-            .background(Capsule().fill(Color.primary.opacity(0.07)))
-            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
-    }
-
-    private var localNetworkBanner: some View {
-        Banner(
-            text: "Local Network access is off. iOS won't let Lanyard answer devices on your hotspot until you allow it in Settings › Lanyard › Local Network.",
-            color: .lYellow,
-            icon: "exclamationmark.triangle.fill",
-            actionTitle: "Open Settings",
-            action: openSystemSettings
-        )
-    }
-
-    private var liveActivityBanner: some View {
-        Banner(
-            text: "Live Activities are off for Lanyard, so live speeds won't appear on the Lock Screen or in the Dynamic Island. You can turn them on in Settings › Lanyard › Live Activities.",
-            color: .lYellow,
-            icon: "bell.slash.fill",
-            actionTitle: "Open Settings",
-            action: openSystemSettings
-        )
-    }
-
-    private func openSystemSettings() {
-        if let url = URL(string: UIApplication.openSettingsURLString) {
-            UIApplication.shared.open(url)
-        }
-    }
-
-    // MARK: Idle
-
-    private var idleContent: some View {
-        VStack(spacing: 16) {
-            Panel("How It Works", systemImage: "sparkles") {
-                VStack(alignment: .leading, spacing: 12) {
-                    StepRow(number: "1", text: "Turn on Personal Hotspot and have the device join your iPhone's Wi-Fi.")
-                    StepRow(number: "2", text: "Tap the power button above. Lanyard starts listening on the hotspot only.")
-                    StepRow(number: "3", text: "Add the device and scan its QR code with WireGuard — or point it at Lanyard's proxy.")
-                }
-            }
-            if let host = model.hotspot {
-                Panel("Endpoints", systemImage: "point.3.connected.trianglepath.dotted") {
-                    VStack(spacing: 10) {
-                        CopyRow(icon: "lock.shield", title: "WireGuard", value: "\(host):\(model.settings.wgPort)")
-                        Divider().opacity(0.5)
-                        CopyRow(icon: "network", title: "HTTP / SOCKS5 Proxy", value: "\(host):\(model.settings.proxyPort)")
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        nameText.lineLimit(1)
+                        Spacer(minLength: 8)
+                        usedText.lineLimit(1)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        nameText
+                        usedText
                     }
                 }
-            }
-        }
-    }
-
-    // MARK: Running
-
-    private var runningContent: some View {
-        VStack(spacing: 16) {
-            trafficPanel
-            endpointsPanel
-            if model.devices.isEmpty {
-                noDevicesPanel
-            } else {
-                devicesSummaryPanel
-            }
-        }
-    }
-
-    private var trafficPanel: some View {
-        let peak = max((model.downHistory + model.upHistory).max() ?? 0, 1)
-        return Panel("Live Traffic", systemImage: "waveform.path.ecg") {
-            VStack(alignment: .leading, spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color.primary.opacity(0.045))
-                    SparklineFill(values: model.downHistory, peak: peak)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.lAccent.opacity(0.38), Color.lAccent.opacity(0.02)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                    Sparkline(values: model.upHistory, peak: peak)
-                        .stroke(Color.lGreen, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                    Sparkline(values: model.downHistory, peak: peak)
-                        .stroke(Color.lAccent, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                HStack(spacing: 6) {
+                    if connected {
+                        Circle()
+                            .fill(Theme.live)
+                            .frame(width: 6, height: 6)
+                            .accessibilityHidden(true)
+                    }
+                    Text(state).fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(height: 112)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 6)
-                HStack(alignment: .top, spacing: 16) {
-                    SpeedStat(
-                        title: "Download",
-                        value: Fmt.speed(model.downSpeed),
-                        total: Fmt.bytes(model.stats?.down ?? 0),
-                        color: .lAccent
-                    )
-                    Divider().frame(height: 48)
-                    SpeedStat(
-                        title: "Upload",
-                        value: Fmt.speed(model.upSpeed),
-                        total: Fmt.bytes(model.stats?.up ?? 0),
-                        color: .lGreen
-                    )
-                }
+                .font(.subheadline)
+                .foregroundStyle(Theme.secondary)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            RowMarkView(mark: .page)
+        }
+        .frame(minHeight: 44)
+        .contentShape(.rect)
+    }
+
+    private var nameText: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            DashMark(space: true)
+            Text(name)
+                .foregroundStyle(connected ? Theme.ink : Theme.secondary)
         }
     }
 
-    private var endpointsPanel: some View {
-        Panel("Endpoints", systemImage: "point.3.connected.trianglepath.dotted") {
-            VStack(spacing: 10) {
-                CopyRow(icon: "lock.shield", title: "WireGuard", value: model.wireGuardEndpoint)
-                Divider().opacity(0.5)
-                CopyRow(icon: "network", title: "HTTP / SOCKS5 Proxy", value: model.proxyEndpoint)
-            }
-        }
-    }
-
-    private var noDevicesPanel: some View {
-        Panel("Devices", systemImage: "laptopcomputer.and.iphone") {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("No Devices Yet")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.lInk)
-                    Text("Add a device to get a WireGuard QR code or the proxy address.")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(Color.lDim)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 4)
-                Button {
-                    model.showAdd = true
-                } label: {
-                    Label("Add", systemImage: "plus")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-            }
-        }
-    }
-
-    private var devicesSummaryPanel: some View {
-        Panel("Devices", systemImage: "laptopcomputer.and.iphone") {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("\(model.connectedCount) of \(model.devices.count) connected")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.lInk)
-                    Text(model.connectedCount == 0
-                         ? "Open WireGuard on a device (or set its proxy) to connect it."
-                         : "Connected devices' traffic is re-opened by this iPhone.")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(Color.lDim)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 4)
-                Button("Manage", action: openDevices)
-                    .buttonStyle(SecondaryButtonStyle())
-            }
-        }
-    }
-
-    private var footnote: some View {
-        Text(model.running
-             ? "Traffic leaves from this iPhone as its own connections. Live speeds appear on the Lock Screen and in the Dynamic Island."
-             : "Share the iPhone's own connection as its own traffic — no VPN profile, no account, no cloud.")
-            .font(.system(size: 12))
-            .foregroundStyle(Color.lFaint)
-            .multilineTextAlignment(.center)
+    private var usedText: some View {
+        Text(used)
+            .font(.subheadline)
+            .foregroundStyle(Theme.secondary)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 8)
     }
 }

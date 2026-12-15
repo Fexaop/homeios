@@ -1,241 +1,94 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Liquid Glass surfaces
+// MARK: - Buttons
 
-extension View {
-    /// Applies native Liquid Glass on iOS 26+, with a translucent material
-    /// fallback for iOS 17–25.
-    @ViewBuilder
-    func lanyardGlass(cornerRadius: CGFloat = 24, interactive: Bool = false) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            if interactive {
-                self.glassEffect(
-                    .regular.interactive(),
-                    in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                )
-            } else {
-                self.glassEffect(
-                    .regular,
-                    in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                )
-            }
-        } else {
-            glassFallback(cornerRadius: cornerRadius)
-        }
-        #else
-        glassFallback(cornerRadius: cornerRadius)
-        #endif
-    }
+/// The one filled button of a page: paper text on an ink capsule.
+struct InkCapsuleButtonStyle: ButtonStyle {
+    var dimmed = false
 
-    private func glassFallback(cornerRadius: CGFloat) -> some View {
-        self
-            .background(
-                .ultraThinMaterial,
-                in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
-            )
-            .shadow(color: Color.black.opacity(0.16), radius: 18, x: 0, y: 8)
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(Theme.paper)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .padding(.vertical, 4)
+            .padding(.horizontal, 20)
+            .background(dimmed ? Theme.secondary : Theme.ink, in: Capsule())
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
-/// Groups glass elements so iOS 26 can blend and morph them together.
-struct GlassGroup<Content: View>: View {
-    let spacing: CGFloat
-    private let content: () -> Content
+/// The secondary capsule: ink text on paper inside an ink outline.
+struct InkOutlineButtonStyle: ButtonStyle {
+    var dimmed = false
 
-    init(spacing: CGFloat = 16, @ViewBuilder content: @escaping () -> Content) {
-        self.spacing = spacing
-        self.content = content
-    }
-
-    var body: some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            GlassEffectContainer(spacing: spacing) {
-                content()
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(dimmed ? Theme.secondary : Theme.ink)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .padding(.vertical, 2)
+            .padding(.horizontal, 16)
+            .overlay {
+                Capsule().strokeBorder(dimmed ? Theme.secondary : Theme.ink, lineWidth: 1.5)
             }
-        } else {
-            content()
-        }
-        #else
-        content()
-        #endif
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.55 : 1)
     }
 }
 
-// MARK: - Building blocks
+// MARK: - Boxes, warnings and inputs
 
-/// A rounded Liquid Glass panel with an optional heading.
-struct Panel<Content: View>: View {
+/// A warning or note in a paper box.
+struct WarningBox: View {
     let title: String?
-    let systemImage: String?
-    let content: Content
+    let text: String
+    var actionTitle: String?
+    var action: (() -> Void)?
 
-    init(_ title: String? = nil, systemImage: String? = nil, @ViewBuilder content: () -> Content) {
+    init(_ text: String, title: String? = nil, actionTitle: String? = nil, action: (() -> Void)? = nil) {
+        self.text = text
         self.title = title
-        self.systemImage = systemImage
-        self.content = content()
+        self.actionTitle = actionTitle
+        self.action = action
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if let title = title {
-                HStack(spacing: 7) {
-                    if let systemImage = systemImage {
-                        Image(systemName: systemImage)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Color.lAccent)
-                    }
-                    Text(title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.lDim)
-                    Spacer(minLength: 0)
-                }
+        VStack(alignment: .leading, spacing: 10) {
+            if let title {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.danger)
+                    .accessibilityAddTraits(.isHeader)
             }
-            content
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if let actionTitle, let action {
+                Button {
+                    action()
+                } label: {
+                    Text(actionTitle)
+                        .font(.subheadline)
+                        .underline()
+                        .foregroundStyle(Theme.ink)
+                        .frame(minHeight: 32, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .lanyardGlass(cornerRadius: 24)
+        .background { Theme.box }
     }
 }
 
-/// An inline warning or error message with an optional action button.
-struct Banner: View {
-    let text: String
-    var color: Color = .lRed
-    var icon: String = "exclamationmark.triangle.fill"
-    var actionTitle: String? = nil
-    var action: (() -> Void)? = nil
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(color)
-                .padding(.top, 1)
-            VStack(alignment: .leading, spacing: 9) {
-                Text(text)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color.lInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let actionTitle = actionTitle, let action = action {
-                    Button(actionTitle, action: action)
-                        .buttonStyle(SecondaryButtonStyle())
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(color.opacity(0.14)))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(color.opacity(0.35), lineWidth: 1)
-        )
-    }
-}
-
-struct PrimaryButtonStyle: ButtonStyle {
-    var color: Color = .lAccent
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(Color.white)
-            .padding(.horizontal, 18)
-            .frame(minHeight: 46)
-            .background {
-                PrimaryButtonBackground(color: color, pressed: configuration.isPressed)
-            }
-            .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.9 : 1)
-            .animation(.snappy(duration: 0.18), value: configuration.isPressed)
-    }
-}
-
-private struct PrimaryButtonBackground: View {
-    let color: Color
-    let pressed: Bool
-
-    var body: some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            Capsule()
-                .fill(color.opacity(pressed ? 0.72 : 0.88))
-                .glassEffect(.regular.tint(color).interactive(), in: Capsule())
-        } else {
-            fallback
-        }
-        #else
-        fallback
-        #endif
-    }
-
-    private var fallback: some View {
-        Capsule()
-            .fill(color.opacity(pressed ? 0.75 : 1))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
-            .shadow(color: color.opacity(0.32), radius: 10, x: 0, y: 4)
-    }
-}
-
-struct SecondaryButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(Color.lInk)
-            .padding(.horizontal, 18)
-            .frame(minHeight: 44)
-            .background {
-                SecondaryButtonBackground(pressed: configuration.isPressed)
-            }
-            .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.snappy(duration: 0.18), value: configuration.isPressed)
-    }
-}
-
-private struct SecondaryButtonBackground: View {
-    let pressed: Bool
-
-    var body: some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            Capsule()
-                .fill(Color.primary.opacity(pressed ? 0.12 : 0.05))
-                .glassEffect(.regular.interactive(), in: Capsule())
-        } else {
-            fallback
-        }
-        #else
-        fallback
-        #endif
-    }
-
-    private var fallback: some View {
-        Capsule()
-            .fill(Color.primary.opacity(pressed ? 0.13 : 0.07))
-            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
-    }
-}
-
-struct DeviceRowButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .opacity(configuration.isPressed ? 0.92 : 1)
-            .animation(.snappy(duration: 0.16), value: configuration.isPressed)
-    }
-}
-
-/// A labelled monospaced text field in the glass theme.
+/// A labelled text field in a paper box.
 struct InputField: View {
     let title: String
     let placeholder: String
@@ -249,217 +102,440 @@ struct InputField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Color.lDim)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .accessibilityHidden(true)
             let autocapitalization: TextInputAutocapitalization = capitalize ? .words : .never
-            TextField(placeholder, text: $text)
+            TextField(placeholder, text: $text, prompt: Text(placeholder).foregroundStyle(Theme.secondary))
                 .keyboardType(keyboard)
                 .textInputAutocapitalization(autocapitalization)
                 .autocorrectionDisabled(true)
-                .font(.system(size: 16, design: .monospaced))
-                .foregroundStyle(Color.lInk)
-                .tint(Color.lAccent)
+                .font(.body)
+                .foregroundStyle(Theme.ink)
+                .tint(Theme.ink)
                 .focused($focused)
                 .padding(.horizontal, 14)
-                .frame(height: 48)
-                .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color.primary.opacity(0.06))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(
-                            focused ? Color.lAccent.opacity(0.85) : Color.primary.opacity(0.10),
-                            lineWidth: focused ? 1.5 : 1
-                        )
-                )
+                .padding(.vertical, 12)
+                .background { Theme.box }
+                .overlay {
+                    if focused {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(Theme.ink, lineWidth: 1.5)
+                    }
+                }
                 .disabled(disabled)
-                .opacity(disabled ? 0.55 : 1)
+                .opacity(disabled ? 0.5 : 1)
+                .accessibilityLabel(title)
         }
     }
 }
 
-/// A tappable row that copies its value to the clipboard.
-struct CopyRow: View {
-    let icon: String
-    let title: String
-    let value: String
+// MARK: - Copying
 
-    @State private var copied = false
+/// Copies `text` and turns its icon into a tick for a moment.
+struct CopyButton: View {
+    let text: String
+    let label: String
+    var fill: Color = Theme.card
+    @State private var ticked = false
+    @State private var reset: Task<Void, Never>?
 
     var body: some View {
-        Button(action: copy) {
-            HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.lAccent.opacity(0.16))
-                        .frame(width: 36, height: 36)
-                    Image(systemName: icon)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.lAccent)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.lInk)
-                    Text(value)
-                        .font(.system(size: 12.5, design: .monospaced))
-                        .foregroundStyle(Color.lDim)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                }
-                Spacer(minLength: 4)
-                Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(copied ? Color.lGreen : Color.lFaint)
+        Button {
+            UIPasteboard.general.string = text
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            ticked = true
+            reset?.cancel()
+            reset = Task {
+                guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+                ticked = false
             }
-            .padding(.vertical, 5)
-            .contentShape(Rectangle())
+        } label: {
+            Image(systemName: ticked ? "checkmark" : "doc.on.doc")
+                .font(.body.weight(.semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 44, height: 44)
+                .background(fill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .animation(.easeInOut(duration: 0.2), value: ticked)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Copy \(title): \(value)")
-    }
-
-    private func copy() {
-        UIPasteboard.general.string = value
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        withAnimation(.snappy(duration: 0.2)) {
-            copied = true
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-            withAnimation(.snappy(duration: 0.2)) {
-                copied = false
-            }
-        }
+        .foregroundStyle(Theme.ink)
+        .accessibilityLabel(label)
+        .accessibilityValue(ticked ? "Copied" : "")
     }
 }
 
-struct StepRow: View {
-    let number: String
-    let text: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 11) {
-            Text(number)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .foregroundStyle(Color.white)
-                .frame(width: 24, height: 24)
-                .background(Circle().fill(Color.lAccent.gradient))
-            Text(text)
-                .font(.system(size: 13))
-                .foregroundStyle(Color.lDim)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-    }
-}
-
-struct InfoLine: View {
-    let icon: String
-    let title: String
-    let text: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 11) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(Color.lAccent.opacity(0.15))
-                    .frame(width: 32, height: 32)
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.lAccent)
-            }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.lInk)
-                Text(text)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Color.lDim)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-        }
-    }
-}
-
-struct SpeedStat: View {
+/// A boxed address with a copy button, like Tether's server and port rows.
+struct CopyRow: View {
     let title: String
     let value: String
-    let total: String
-    let color: Color
+    var caption: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                Circle().fill(color).frame(width: 7, height: 7)
-                Text(title.uppercased())
-                    .font(.system(size: 10.5, weight: .bold))
-                    .tracking(0.6)
-                    .foregroundStyle(Color.lFaint)
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(caption ?? title)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityHidden(true)
+                Text(value)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityLabel(title)
+                    .accessibilityValue(value)
             }
-            Text(value)
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .foregroundStyle(Color.lInk)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.65)
-                .contentTransition(.numericText())
-            Text("\(total) total")
-                .font(.system(size: 11.5, design: .monospaced))
-                .foregroundStyle(Color.lDim)
+            CopyButton(text: value, label: "Copy \(title)", fill: Theme.card)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 6))
+        .background { Theme.box }
     }
 }
 
-// MARK: - Sparkline
+// MARK: - Steps
 
-struct Sparkline: Shape {
-    let values: [Double]
-    let peak: Double
+enum StepMarkLook: Equatable {
+    case done, current, waiting, later
+}
+
+/// A step's mark: a paper tick on ink when done, the number in an ink ring for the current
+/// step, and a secondary ring for later steps.
+struct StepMark: View {
+    let number: Int
+    let look: StepMarkLook
+
+    var body: some View {
+        ZStack {
+            switch look {
+            case .done:
+                ZStack {
+                    Circle().fill(Theme.ink)
+                    Image(systemName: "checkmark")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Theme.paper)
+                }
+            case .current:
+                ZStack {
+                    Circle().strokeBorder(Theme.ink, lineWidth: 1.5)
+                    Text("\(number)")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                }
+            case .waiting:
+                ZStack {
+                    Circle().strokeBorder(Theme.ink, lineWidth: 1.5)
+                    Image(systemName: "ellipsis")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Theme.ink)
+                }
+            case .later:
+                ZStack {
+                    Circle().strokeBorder(Theme.secondary, lineWidth: 1.5)
+                    Text("\(number)")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.secondary)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// One step on the line: its mark, title and content, with a line down to the next step.
+struct StepRow<Content: View>: View {
+    let number: Int
+    let mark: StepMarkLook
+    let lineDone: Bool?
+    let title: String
+    let content: Content
+    @ScaledMetric(relativeTo: .headline) private var markSize: CGFloat = 30
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    init(number: Int, mark: StepMarkLook, lineDone: Bool? = nil, title: String, @ViewBuilder content: () -> Content) {
+        self.number = number
+        self.mark = mark
+        self.lineDone = lineDone
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                StepMark(number: number, look: mark)
+                    .frame(width: markSize, height: markSize)
+                text
+            }
+            .padding(.bottom, lineDone == nil ? 0 : 22)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(spacing: 0) {
+                    StepMark(number: number, look: mark)
+                        .frame(width: markSize, height: markSize)
+                    if let lineDone {
+                        Capsule()
+                            .fill(lineDone ? Theme.ink : Theme.secondary.opacity(0.3))
+                            .frame(width: 2)
+                            .frame(maxHeight: .infinity)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .frame(width: markSize + 4)
+                text
+                    .padding(.top, 4)
+                    .padding(.bottom, lineDone == nil ? 0 : 22)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.title3)
+                .foregroundStyle(mark == .later ? Theme.secondary : Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            content
+        }
+    }
+}
+
+// MARK: - Speed card
+
+/// Download in ink and upload in the secondary colour, the numbers rolling to each new value.
+struct SpeedRow: View {
+    let down: Double
+    let up: Double
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    private var layout: AnyLayout {
+        textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
+    }
+
+    var body: some View {
+        layout {
+            speed("arrow.down", down, label: "Download")
+                .foregroundStyle(Theme.ink)
+            speed("arrow.up", up, label: "Upload")
+                .foregroundStyle(Theme.secondary)
+        }
+        .animation(.snappy(duration: 0.3), value: [down, up])
+        .accessibilityElement(children: .contain)
+    }
+
+    /// "↓ 3.2" big, with "Mbit/s" small and secondary after it.
+    private func speed(_ symbol: String, _ bytesPerSecond: Double, label: String) -> some View {
+        let text = Fmt.speed(bytesPerSecond)
+        let space = text.lastIndex(of: " ") ?? text.endIndex
+        let number = String(text[..<space])
+        let unit = space < text.endIndex ? String(text[space...]) : ""
+        return Text("\(Text(Image(systemName: symbol)).font(.title2)) \(number)\(Text(unit).font(.subheadline.weight(.regular)).foregroundStyle(Theme.secondary))")
+            .font(.title.weight(.medium).monospacedDigit())
+            .contentTransition(.numericText(value: bytesPerSecond))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .frame(maxWidth: textSize.isAccessibilitySize ? nil : .infinity, alignment: .leading)
+            .accessibilityLabel("\(label) \(text)")
+    }
+}
+
+/// The last 30 seconds as one ink line for download, upload as faint dots, and a red dot
+/// at now on the download line.
+struct SpeedHistoryGraph: View {
+    let down: [Double]
+    let up: [Double]
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .caption) private var scaledHeight: CGFloat = 104
+
+    private var peak: Double { max(down.max() ?? 0, up.max() ?? 0) }
+    /// The speed at the top of the chart: the peak with room above it, and at least 1 kbit/s.
+    private var top: Double { max(125, peak) * 1.15 }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            GeometryReader { geometry in
+                let size = geometry.size
+                let downPoints = SpeedCurve.points(values: down, top: top, size: size)
+                let upPoints = SpeedCurve.points(values: up, top: top, size: size)
+                ZStack(alignment: .topLeading) {
+                    DotLineShape(points: upPoints)
+                        .fill(Theme.secondary)
+                    SpeedLineShape(points: downPoints)
+                        .stroke(Theme.ink, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                    if let last = downPoints.last {
+                        LiveDot()
+                            .position(last)
+                    }
+                }
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
+            }
+            .frame(height: min(scaledHeight, 160))
+            footer
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Speed history, last 30 seconds")
+        .accessibilityValue("Peak download \(Fmt.speed(down.max() ?? 0)), peak upload \(Fmt.speed(up.max() ?? 0))")
+    }
+
+    @ViewBuilder private var footer: some View {
+        if textSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Peak ") + Text(Fmt.speed(peak))
+                Text("30 s")
+            }
+            .monoCaps()
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Peak ") + Text(Fmt.speed(peak))
+                Spacer(minLength: 8)
+                Text("30 s")
+            }
+            .monoCaps()
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// The red dot at now: a solid dot in a faint ring.
+private struct LiveDot: View {
+    var body: some View {
+        ZStack {
+            Circle().fill(Theme.live.opacity(0.16)).frame(width: 18, height: 18)
+            Circle().fill(Theme.live).frame(width: 8, height: 8)
+        }
+    }
+}
+
+private struct SpeedLineShape: Shape {
+    let points: [CGPoint]
+
+    func path(in rect: CGRect) -> Path {
+        SpeedCurve.path(through: points)
+    }
+}
+
+private struct DotLineShape: Shape {
+    let points: [CGPoint]
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let points = Self.points(values: values, peak: peak, in: rect)
+        for dot in SpeedCurve.dots(through: points) {
+            path.addEllipse(in: CGRect(x: dot.x - 0.8, y: dot.y - 0.8, width: 1.6, height: 1.6))
+        }
+        return path
+    }
+}
+
+/// Smooth monotone cubic geometry for the speed chart.
+enum SpeedCurve {
+    struct Segment {
+        let control1: CGPoint
+        let control2: CGPoint
+        let to: CGPoint
+    }
+
+    static func points(values: [Double], top: Double, size: CGSize) -> [CGPoint] {
+        guard values.count > 1 else { return [] }
+        let last = values.count - 1
+        let scale = max(top, 0.0001)
+        return values.enumerated().map { index, value in
+            let x = size.width * CGFloat(index) / CGFloat(last)
+            let fraction = CGFloat(max(0, min(1, value / scale)))
+            return CGPoint(x: x, y: size.height - size.height * fraction)
+        }
+    }
+
+    static func curve(through points: [CGPoint]) -> [Segment] {
+        guard points.count > 1 else { return [] }
+        let n = points.count
+        let slopes = (0..<n - 1).map { i in
+            let dx = points[i + 1].x - points[i].x
+            return dx == 0 ? 0 : (points[i + 1].y - points[i].y) / dx
+        }
+        var tangents = [CGFloat](repeating: 0, count: n)
+        tangents[0] = slopes[0]
+        tangents[n - 1] = slopes[n - 2]
+        for i in 1..<n - 1 {
+            tangents[i] = slopes[i - 1] * slopes[i] <= 0 ? 0 : (slopes[i - 1] + slopes[i]) / 2
+        }
+        for i in 0..<n - 1 {
+            if slopes[i] == 0 {
+                tangents[i] = 0
+                tangents[i + 1] = 0
+                continue
+            }
+            let a = tangents[i] / slopes[i], b = tangents[i + 1] / slopes[i]
+            let length = a * a + b * b
+            if length > 9 {
+                let scale = 3 / length.squareRoot()
+                tangents[i] = scale * a * slopes[i]
+                tangents[i + 1] = scale * b * slopes[i]
+            }
+        }
+        return (0..<n - 1).map { i in
+            let from = points[i], to = points[i + 1]
+            let third = (to.x - from.x) / 3
+            return Segment(
+                control1: CGPoint(x: from.x + third, y: from.y + tangents[i] * third),
+                control2: CGPoint(x: to.x - third, y: to.y - tangents[i + 1] * third),
+                to: to
+            )
+        }
+    }
+
+    static func path(through points: [CGPoint]) -> Path {
+        var path = Path()
         guard let first = points.first else { return path }
         path.move(to: first)
-        for point in points.dropFirst() {
-            path.addLine(to: point)
+        for segment in curve(through: points) {
+            path.addCurve(to: segment.to, control1: segment.control1, control2: segment.control2)
         }
         return path
     }
 
-    static func points(values: [Double], peak: Double, in rect: CGRect) -> [CGPoint] {
-        guard values.count > 1 else { return [] }
-        let top = max(peak, 0.0001)
-        let last = values.count - 1
-        var points: [CGPoint] = []
-        points.reserveCapacity(values.count)
-        for (index, value) in values.enumerated() {
-            let x = rect.minX + rect.width * CGFloat(index) / CGFloat(last)
-            let fraction = CGFloat(max(0, min(1, value / top)))
-            let y = rect.maxY - rect.height * fraction
-            points.append(CGPoint(x: x, y: y))
+    /// Upload dots every half step along the smoothed curve.
+    static func dots(through points: [CGPoint]) -> [CGPoint] {
+        guard points.count > 1 else { return points }
+        let segments = curve(through: points)
+        var dots: [CGPoint] = []
+        for (index, segment) in segments.enumerated() {
+            let from = points[index]
+            for u in [CGFloat(0), CGFloat(0.5)] {
+                let v = 1 - u
+                let x = v * v * v * from.x + 3 * v * v * u * segment.control1.x + 3 * v * u * u * segment.control2.x + u * u * u * segment.to.x
+                let y = v * v * v * from.y + 3 * v * v * u * segment.control1.y + 3 * v * u * u * segment.control2.y + u * u * u * segment.to.y
+                dots.append(CGPoint(x: x, y: y))
+            }
         }
-        return points
+        if let last = points.last { dots.append(last) }
+        return dots
     }
 }
 
-struct SparklineFill: Shape {
-    let values: [Double]
-    let peak: Double
+// MARK: - Config box
 
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let points = Sparkline.points(values: values, peak: peak, in: rect)
-        guard let first = points.first, let last = points.last else { return path }
-        path.move(to: CGPoint(x: first.x, y: rect.maxY))
-        for point in points {
-            path.addLine(to: point)
+/// A horizontally scrollable monospaced config inside a paper box.
+struct ConfigBox: View {
+    let text: String
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            Text(text)
+                .font(.system(size: 11.5, design: .monospaced))
+                .foregroundStyle(Theme.ink)
+                .textSelection(.enabled)
+                .padding(12)
+                .fixedSize(horizontal: true, vertical: true)
         }
-        path.addLine(to: CGPoint(x: last.x, y: rect.maxY))
-        path.closeSubpath()
-        return path
+        .scrollIndicators(.hidden)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { Theme.box }
     }
 }

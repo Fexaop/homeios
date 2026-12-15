@@ -4,7 +4,7 @@ import Foundation
 
 // MARK: - Persisted models
 
-struct Device: Identifiable, Codable, Equatable {
+struct Device: Identifiable, Codable, Hashable {
     var id: UUID
     var name: String
     var address: String      // "10.66.66.2"
@@ -73,7 +73,7 @@ final class AppModel: ObservableObject {
     private var liveActivity: Activity<LanyardActivityAttributes>?
     private var liveActivityTask: Task<Void, Never>?
 
-    static let historyLength = 40
+    static let historyLength = 30
     private static let devicesKey = "lanyard.devices"
     private static let settingsKey = "lanyard.settings"
     private static let serverKey = "lanyard.serverPrivateKey"
