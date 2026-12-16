@@ -19,6 +19,9 @@ struct ShareView: View {
                     if model.localNetworkDenied {
                         localNetworkBanner
                     }
+                    if model.running && !model.liveActivitiesEnabled {
+                        liveActivityBanner
+                    }
                     heroCard
                     if model.running {
                         runningContent
@@ -173,6 +176,16 @@ struct ShareView: View {
             text: "Local Network access is off. iOS won't let Lanyard answer devices on your hotspot until you allow it in Settings › Lanyard › Local Network.",
             color: .lYellow,
             icon: "exclamationmark.triangle.fill",
+            actionTitle: "Open Settings",
+            action: openSystemSettings
+        )
+    }
+
+    private var liveActivityBanner: some View {
+        Banner(
+            text: "Live Activities are off for Lanyard, so live speeds won't appear on the Lock Screen or in the Dynamic Island. You can turn them on in Settings › Lanyard › Live Activities.",
+            color: .lYellow,
+            icon: "bell.slash.fill",
             actionTitle: "Open Settings",
             action: openSystemSettings
         )

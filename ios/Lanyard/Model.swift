@@ -57,6 +57,7 @@ final class AppModel: ObservableObject {
     @Published var upHistory: [Double] = Array(repeating: 0, count: AppModel.historyLength)
     @Published var localNetworkDenied = false
     @Published var showAdd = false
+    @Published private(set) var liveActivitiesEnabled = true
 
     private(set) var serverPrivateKey = ""
     private(set) var serverPublicKey = ""
@@ -86,6 +87,7 @@ final class AppModel: ObservableObject {
         localNetwork.onChange = { [weak self] denied in
             self?.localNetworkDenied = denied
         }
+        liveActivitiesEnabled = ActivityAuthorizationInfo().areActivitiesEnabled
         let staleActivities = Activity<LanyardActivityAttributes>.activities
         if !staleActivities.isEmpty {
             Task {
@@ -101,6 +103,7 @@ final class AppModel: ObservableObject {
     func sceneBecameActive() {
         hotspot = NetworkInfo.hotspotAddress()
         localNetwork.start()
+        liveActivitiesEnabled = ActivityAuthorizationInfo().areActivitiesEnabled
         if running {
             updateLiveActivity(force: true)
         }
@@ -255,7 +258,10 @@ final class AppModel: ObservableObject {
     }
 
     private func startLiveActivity() {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        liveActivitiesEnabled = ActivityAuthorizationInfo().areActivitiesEnabled
+        guard liveActivitiesEnabled else { return }
+        liveActivityTask?.cancel()
+        liveActivityTask = nil
         let attributes = LanyardActivityAttributes(
             startedAt: Date(),
             hotspot: activeHost ?? endpointHost,
@@ -274,8 +280,21 @@ final class AppModel: ObservableObject {
     }
 
     private func updateLiveActivity(force: Bool = false) {
-        guard running, let activity = liveActivity else { return }
+        guard running else { return }
         guard force || tickCount % 2 == 0 else { return }
+        if let activity = liveActivity {
+            switch activity.activityState {
+            case .active, .stale:
+                pushLiveActivity(activity)
+                return
+            default:
+                liveActivity = nil
+            }
+        }
+        startLiveActivity()
+    }
+
+    private func pushLiveActivity(_ activity: Activity<LanyardActivityAttributes>) {
         let content = ActivityContent(
             state: liveActivityState(),
             staleDate: Date().addingTimeInterval(60)
