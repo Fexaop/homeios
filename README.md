@@ -1,6 +1,6 @@
 # Lanyard
 
-A minimal, native SwiftUI iPhone app with Liquid Glass surfaces that shares the
+A minimal, native SwiftUI iPhone app with a paper-and-ink look that shares the
 iPhone's own internet connection with devices on its Personal Hotspot, in a way
 that looks like the phone's own traffic.
 
@@ -42,23 +42,22 @@ VPN entitlement, no jailbreak, no root, no account, no analytics, no cloud.
 * **Keep-alive**: while sharing, the app loops a silent audio clip with
   `AVAudioSession` (`.playback` + `.mixWithOthers`) so iOS keeps it running in
   the background. Music keeps playing.
-* **Live Activity**: while sharing, Lanyard keeps a Live Activity up to date
-  with current download/upload speeds, session totals, connected devices and
-  elapsed time on the Lock Screen and in the Dynamic Island. The compact island
-  shows both download and upload speeds. It updates every couple of seconds
-  while the engine is running, including in the background, and restarts itself
-  when the app returns to the foreground if iOS ended it.
+* **Live Activity**: while sharing, Lanyard shows a very small Live Activity on
+  the Lock Screen and in the Dynamic Island: a dot and On/Off, nothing else. It
+  updates while the engine is running, including in the background, and
+  restarts itself when the app returns to the foreground if iOS ended it.
 * **Local Network access**: iOS 17+ blocks replies to local-network peers until
   the user grants Local Network access. Lanyard triggers the prompt with a
   Bonjour browse for `_lanyard._tcp` and warns if access was denied.
-* **UI**: native SwiftUI tab navigation (Share, Devices, Settings) with a
-  navigation stack per tab. On iOS 26, cards, buttons, the power orb and the
-  system bars use native Liquid Glass (`glassEffect`, `GlassEffectContainer`,
-  glass button styles); iOS 17–25 fall back to translucent materials. The app
-  follows the system light/dark appearance.
+* **UI**: a single-screen paper-and-ink home (warm paper background with a dot
+  grid, ink text, monospaced `LANYARD` label, large light status title, floating
+  speed card with a live graph). Settings opens as a sheet from the ellipsis;
+  Add a device opens as a sheet with numbered setup steps; devices push their
+  own detail screen. The app follows the system light/dark appearance.
 
-The engine architecture follows [Tether](https://github.com/viktor-svirsky/tether)
-(MIT) by Viktor Svirskyi; see `NOTICE`.
+The engine architecture and visual language follow
+[Tether](https://github.com/viktor-svirsky/tether) (MIT) by Viktor Svirskyi; see
+`NOTICE`.
 
 ## Repository layout
 
@@ -87,9 +86,7 @@ scripts/
 
 Requirements:
 
-* macOS with Xcode 15 or newer (iOS 17 SDK) and command line tools. Build with
-  Xcode 26 for the native iOS 26 Liquid Glass APIs; older Xcode versions still
-  compile with the translucent-material fallback.
+* macOS with Xcode 15 or newer (iOS 17 SDK) and command line tools.
 * Go 1.27.3 or newer (`brew install go`; Go's automatic toolchain switch
   downloads the version pinned in `engine/go.mod` if yours is older)
 * [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
@@ -129,28 +126,30 @@ Notes:
    Join) and have the device join your iPhone's hotspot Wi-Fi.
 2. Open Lanyard. When iOS asks for **Local Network** access, allow it. (Without
    it, devices can reach Lanyard but its replies are blocked.) If you denied it,
-   the Share tab shows a warning; enable it in Settings → Lanyard → Local
+   the home screen shows a warning; enable it in Settings → Lanyard → Local
    Network.
-3. Tap the big power button. It turns green and the Share screen shows the
-   active hotspot, connected devices, live speeds and a traffic graph. A Live
-   Activity appears on the Lock Screen and in the Dynamic Island with live
-   download/upload speeds.
-4. Go to **Devices → Add Device**, name the device, and scan the QR code with
-   the official WireGuard app (App Store / Play Store → `+` → Create from QR
-   code). Then turn the tunnel on. Tap a device to open its setup card, where
-   **Rename** changes its label without changing its keys or config.
+3. Tap **Start sharing**. The title becomes Sharing with a live dot, and the
+   home screen shows the active hotspot, connected devices, live speeds and a
+   traffic graph. A very small Live Activity appears on the Lock Screen and in
+   the Dynamic Island showing only whether Lanyard is on.
+4. Tap **Add a device** on the home screen, choose **Yes, install WireGuard**,
+   name the device, and scan the QR code with the official WireGuard app (App
+   Store / Play Store → `+` → Create from QR code). Then turn the tunnel on.
+   Tap a device on the home screen to open its setup card, where **Rename**
+   changes its label without changing its keys or config.
 5. Long-press a device row to copy its WireGuard config or Lanyard's proxy
    address.
-6. Prefer no WireGuard? Point a device's HTTP or SOCKS5 proxy at
-   `172.20.10.1:8118` (changeable in Settings). SOCKS5 carries UDP too.
+6. Prefer no WireGuard? Choose **No, use the proxy** when adding a device, or
+   point its HTTP or SOCKS5 proxy at `172.20.10.1:8118` (changeable in
+   Settings). SOCKS5 carries UDP too.
 
 While sharing, iOS shows an audio indicator in the status bar / Control Center;
 that is the silent keep-alive clip. The tunnel is meant to stay in the
-background, and the Live Activity keeps showing the latest speeds there. If iOS
-suspends the app anyway (low power mode, phone call audio interruption that
+background, and the Live Activity keeps showing whether Lanyard is on there. If
+iOS suspends the app anyway (low power mode, phone call audio interruption that
 does not resume), reopen Lanyard. Live Activities can be disabled per app in
 iOS Settings → Lanyard → Live Activities; if disabled, sharing still works but
-the Live Activity is not shown, and the Share tab shows a warning when you
+the Live Activity is not shown, and the home screen shows a warning when you
 start sharing.
 
 ### Installing on iPhone without a Mac
@@ -209,8 +208,8 @@ Network plan:
   with a message if Personal Hotspot turns off or its address changes.
 * **Live Activity limits.** iOS caps how long a Live Activity stays active and
   may thin out updates in Low Power Mode or when Live Activities are disabled
-  for Lanyard. The Live Activity is a status display only; it does not keep the
-  app alive by itself (the background audio keep-alive does).
+  for Lanyard. It only shows whether Lanyard is on, not speeds or totals, and
+  does not keep the app alive by itself (the background audio keep-alive does).
 * **Device keys live in `UserDefaults`** on the iPhone (the server key and each
   device's private key, so QR codes can be shown again). Anyone with access to
   an unlocked, backed-up device could read them. Uninstalling the app erases
