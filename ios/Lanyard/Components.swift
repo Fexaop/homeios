@@ -15,8 +15,8 @@ struct InkCapsuleButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.vertical, 4)
             .padding(.horizontal, 20)
-            .background(dimmed ? Theme.secondary : Theme.ink, in: Capsule())
-            .contentShape(Capsule())
+            .background(dimmed ? Theme.secondary : Theme.ink, in: ContinuousCapsule())
+            .contentShape(ContinuousCapsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -34,9 +34,9 @@ struct InkOutlineButtonStyle: ButtonStyle {
             .padding(.vertical, 2)
             .padding(.horizontal, 16)
             .overlay {
-                Capsule().strokeBorder(dimmed ? Theme.secondary : Theme.ink, lineWidth: 1.5)
+                ContinuousCapsule().strokeBorder(dimmed ? Theme.secondary : Theme.ink, lineWidth: 1.5)
             }
-            .contentShape(Capsule())
+            .contentShape(ContinuousCapsule())
             .opacity(configuration.isPressed ? 0.55 : 1)
     }
 }
@@ -276,7 +276,7 @@ struct StepRow<Content: View>: View {
                     StepMark(number: number, look: mark)
                         .frame(width: markSize, height: markSize)
                     if let lineDone {
-                        Capsule()
+                        ContinuousCapsule()
                             .fill(lineDone ? Theme.ink : Theme.secondary.opacity(0.3))
                             .frame(width: 2)
                             .frame(maxHeight: .infinity)
@@ -374,6 +374,7 @@ struct SpeedHistoryGraph: View {
                     }
                 }
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
+                .clipped()
             }
             .frame(height: min(scaledHeight, 160))
             footer
@@ -433,7 +434,8 @@ private struct DotLineShape: Shape {
     }
 }
 
-/// Smooth monotone cubic geometry for the speed chart.
+/// G2-continuous natural cubic spline for the speed chart: the curve, its slope and its
+/// curvature are continuous at every point, like the smooth curves in Apple's charts.
 enum SpeedCurve {
     struct Segment {
         let control1: CGPoint
@@ -455,36 +457,57 @@ enum SpeedCurve {
     static func curve(through points: [CGPoint]) -> [Segment] {
         guard points.count > 1 else { return [] }
         let n = points.count
-        let slopes = (0..<n - 1).map { i in
-            let dx = points[i + 1].x - points[i].x
-            return dx == 0 ? 0 : (points[i + 1].y - points[i].y) / dx
+        if n == 2 {
+            let third = (points[1].x - points[0].x) / 3
+            return [Segment(
+                control1: CGPoint(x: points[0].x + third, y: points[0].y),
+                control2: CGPoint(x: points[1].x - third, y: points[1].y),
+                to: points[1]
+            )]
         }
-        var tangents = [CGFloat](repeating: 0, count: n)
-        tangents[0] = slopes[0]
-        tangents[n - 1] = slopes[n - 2]
+
+        // Solve the natural cubic spline's tridiagonal system for the second
+        // derivatives at each point. The endpoints are free (zero curvature).
+        let h = (0..<n - 1).map { points[$0 + 1].x - points[$0].x }
+        guard h.allSatisfy({ $0 > 0 }) else { return [] }
+        var lower = [CGFloat](repeating: 0, count: n)
+        var diagonal = [CGFloat](repeating: 1, count: n)
+        var upper = [CGFloat](repeating: 0, count: n)
+        var rhs = [CGFloat](repeating: 0, count: n)
         for i in 1..<n - 1 {
-            tangents[i] = slopes[i - 1] * slopes[i] <= 0 ? 0 : (slopes[i - 1] + slopes[i]) / 2
+            lower[i] = h[i - 1]
+            diagonal[i] = 2 * (h[i - 1] + h[i])
+            upper[i] = h[i]
+            rhs[i] = 6 * ((points[i + 1].y - points[i].y) / h[i]
+                - (points[i].y - points[i - 1].y) / h[i - 1])
         }
-        for i in 0..<n - 1 {
-            if slopes[i] == 0 {
-                tangents[i] = 0
-                tangents[i + 1] = 0
-                continue
-            }
-            let a = tangents[i] / slopes[i], b = tangents[i + 1] / slopes[i]
-            let length = a * a + b * b
-            if length > 9 {
-                let scale = 3 / length.squareRoot()
-                tangents[i] = scale * a * slopes[i]
-                tangents[i + 1] = scale * b * slopes[i]
-            }
+
+        // Thomas algorithm.
+        var cPrime = [CGFloat](repeating: 0, count: n)
+        var dPrime = [CGFloat](repeating: 0, count: n)
+        cPrime[0] = upper[0] / diagonal[0]
+        dPrime[0] = rhs[0] / diagonal[0]
+        for i in 1..<n {
+            let denominator = diagonal[i] - lower[i] * cPrime[i - 1]
+            cPrime[i] = upper[i] / denominator
+            dPrime[i] = (rhs[i] - lower[i] * dPrime[i - 1]) / denominator
         }
+        var second = [CGFloat](repeating: 0, count: n)
+        second[n - 1] = dPrime[n - 1]
+        for i in stride(from: n - 2, through: 0, by: -1) {
+            second[i] = dPrime[i] - cPrime[i] * second[i + 1]
+        }
+
         return (0..<n - 1).map { i in
             let from = points[i], to = points[i + 1]
-            let third = (to.x - from.x) / 3
+            let hi = h[i]
+            let slope = (to.y - from.y) / hi
+            let startTangent = slope - hi * (2 * second[i] + second[i + 1]) / 6
+            let endTangent = slope + hi * (second[i] + 2 * second[i + 1]) / 6
+            let third = hi / 3
             return Segment(
-                control1: CGPoint(x: from.x + third, y: from.y + tangents[i] * third),
-                control2: CGPoint(x: to.x - third, y: to.y - tangents[i + 1] * third),
+                control1: CGPoint(x: from.x + third, y: from.y + startTangent * third),
+                control2: CGPoint(x: to.x - third, y: to.y - endTangent * third),
                 to: to
             )
         }

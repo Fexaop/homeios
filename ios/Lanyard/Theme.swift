@@ -104,6 +104,26 @@ enum Theme {
     }
 }
 
+/// A capsule with Apple's continuous (G2) corners: no curvature jump where the
+/// straight edge meets the rounded end. Use this instead of `Capsule` for
+/// buttons, pills and lines.
+struct ContinuousCapsule: InsettableShape {
+    var insetAmount: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let inset = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        guard inset.width > 0, inset.height > 0 else { return Path() }
+        let radius = min(inset.width, inset.height) / 2
+        return RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: inset)
+    }
+
+    func inset(by amount: CGFloat) -> ContinuousCapsule {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
+}
+
 /// The dot grid, one row of dots taller than the view.
 struct DotGrid: View {
     var body: some View {
@@ -184,13 +204,14 @@ private struct LiveCard: ViewModifier {
             .padding(.vertical, 18)
             .padding(.horizontal, 20)
             .background {
-                RoundedRectangle(cornerRadius: 16)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(Theme.card)
                     .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.08), radius: 15, y: 10)
             }
             .overlay {
                 if scheme == .dark {
-                    RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.cardEdge, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Theme.cardEdge, lineWidth: 1)
                 }
             }
     }
