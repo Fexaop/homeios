@@ -26,14 +26,23 @@ enum QRCode {
     }
 }
 
-/// A QR code on a white rounded card with a quiet zone around it.
+/// A QR code on a white card with the standard's quiet zone and a soft shadow,
+/// or a thin edge in dark mode.
 struct QRCodeView: View {
     let text: String
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         content
-            .padding(14)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
+            .padding(22)
+            .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                if scheme == .dark {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Theme.cardEdge, lineWidth: 1)
+                }
+            }
+            .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.08), radius: 15, y: 10)
     }
 
     @ViewBuilder private var content: some View {
