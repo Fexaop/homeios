@@ -34,9 +34,17 @@ struct LanyardLiveActivity: Widget {
                             Text("Lanyard")
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(Color.white)
-                            Text(context.state.isRunning ? "Sharing Live" : "Stopped")
-                                .font(.system(size: 11))
-                                .foregroundStyle(Color.white.opacity(0.65))
+                            HStack(spacing: 5) {
+                                Text(context.state.isRunning ? "Sharing" : "Stopped")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Color.white.opacity(0.65))
+                                if context.state.isRunning {
+                                    Text(context.attributes.startedAt, style: .timer)
+                                        .font(.system(size: 11, weight: .medium))
+                                        .monospacedDigit()
+                                        .foregroundStyle(Color.white.opacity(0.65))
+                                }
+                            }
                         }
                     }
                 }
@@ -68,17 +76,31 @@ struct LanyardLiveActivity: Widget {
                     .padding(.top, 4)
                 }
             } compactLeading: {
-                Image(systemName: "arrow.down")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color.cyan)
+                HStack(spacing: 3) {
+                    Image(systemName: "arrow.down")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Color.cyan)
+                    Text(ActivityFormat.compactSpeed(context.state.downSpeed))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: 60)
             } compactTrailing: {
-                Text(ActivityFormat.speed(context.state.downSpeed))
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(Color.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(maxWidth: 58)
+                HStack(spacing: 3) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Color.green)
+                    Text(ActivityFormat.compactSpeed(context.state.upSpeed))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: 60)
             } minimal: {
                 Image(systemName: "antenna.radiowaves.left.and.right")
                     .font(.system(size: 12, weight: .semibold))
@@ -147,9 +169,15 @@ private struct LockScreenLiveActivityView: View {
                         Circle()
                             .fill(context.state.isRunning ? Color.green : Color.white.opacity(0.4))
                             .frame(width: 6, height: 6)
-                        Text(context.state.isRunning ? "Sharing live" : "Stopped")
+                        Text(context.state.isRunning ? "Sharing" : "Stopped")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(Color.white.opacity(0.72))
+                        if context.state.isRunning {
+                            Text(context.attributes.startedAt, style: .timer)
+                                .font(.system(size: 12, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.white.opacity(0.72))
+                        }
                     }
                 }
                 Spacer(minLength: 6)
@@ -253,5 +281,17 @@ private enum ActivityFormat {
         let mb = kb / 1024
         if mb < 10 { return String(format: "%.2f MB/s", mb) }
         return String(format: "%.1f MB/s", mb)
+    }
+
+    /// Short speed label for the compact Dynamic Island, e.g. "1.2M".
+    static func compactSpeed(_ bytesPerSecond: Double) -> String {
+        let value = max(0, bytesPerSecond)
+        let kb = value / 1024
+        if kb < 1 { return "0K" }
+        if kb < 1000 { return String(format: "%.0fK", kb) }
+        let mb = kb / 1024
+        if mb < 10 { return String(format: "%.1fM", mb) }
+        if mb < 1000 { return String(format: "%.0fM", mb) }
+        return String(format: "%.1fG", mb / 1024)
     }
 }
