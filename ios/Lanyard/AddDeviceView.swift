@@ -91,10 +91,17 @@ struct AddDeviceView: View {
     }
 }
 
-/// Sheet for an existing device: same setup card, plus removal.
+/// Sheet for an existing device: same setup card, plus rename and removal.
 struct DeviceDetailView: View {
+    @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    let device: Device
+    @State private var device: Device
+    @State private var renameText = ""
+    @State private var showingRename = false
+
+    init(device: Device) {
+        _device = State(initialValue: device)
+    }
 
     var body: some View {
         NavigationStack {
@@ -105,12 +112,29 @@ struct DeviceDetailView: View {
             .navigationTitle(device.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Rename") {
+                        renameText = device.name
+                        showingRename = true
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") {
                         dismiss()
                     }
                     .fontWeight(.semibold)
                 }
+            }
+            .alert("Rename Device", isPresented: $showingRename) {
+                TextField("Device Name", text: $renameText)
+                Button("Cancel", role: .cancel) {}
+                Button("Save") {
+                    if let updated = model.renameDevice(device, to: renameText) {
+                        device = updated
+                    }
+                }
+            } message: {
+                Text("The new name is shown in Lanyard and traffic stats. Keys and config stay the same.")
             }
         }
     }
