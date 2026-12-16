@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The Devices screen: the list of allowed devices, each opening its setup card.
 struct DevicesView: View {
@@ -26,6 +27,18 @@ struct DevicesView: View {
                                 )
                             }
                             .buttonStyle(DeviceRowButtonStyle())
+                            .contextMenu {
+                                Button {
+                                    copyToPasteboard(model.wireGuardConfig(for: device))
+                                } label: {
+                                    Label("Copy WireGuard Config", systemImage: "doc.on.doc")
+                                }
+                                Button {
+                                    copyToPasteboard(model.proxyEndpoint)
+                                } label: {
+                                    Label("Copy Proxy Address", systemImage: "network")
+                                }
+                            }
                         }
                     }
                 }
@@ -86,6 +99,11 @@ struct DevicesView: View {
         if total == 0 { return "No devices yet" }
         let devicesText = total == 1 ? "1 allowed device" : "\(total) allowed devices"
         return "\(devicesText) · \(model.connectedCount) connected"
+    }
+
+    private func copyToPasteboard(_ text: String) {
+        UIPasteboard.general.string = text
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     private var emptyState: some View {
